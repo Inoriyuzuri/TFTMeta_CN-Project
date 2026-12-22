@@ -6,10 +6,12 @@ const { fetchMeta } = require('../src/core/source');
 
 const detail = JSON.stringify({
   line_name: 'Test comp',
-  level_3_heros: 'DA_Ahri19',
+  level_3_heros: 'DA_Garen19',
   hero_location: [
-    { chess_type: 'hero', hero_id: 'DA_19_Ahri', location: '4,7', equipment_id: 'DA_InfinityEdge,DA_Unknown' },
+    { chess_type: 'hero', hero_id: 'DA_19_Ahri', location: '4,7', is_carry_hero: true, equipment_id: 'DA_InfinityEdge,DA_Unknown' },
+    { chess_type: 'hero', hero_id: 'DA_Garen19', location: '1,1' },
   ],
+  hero_location_l6: [{ chess_type: 'hero', hero_id: 'DA_Ahri19', location: '4,7' }],
   hexbuff: { recomm: 'DA_LevelUp', replace: '' },
   early_info: 'line one\nline two',
 });
@@ -21,7 +23,12 @@ const raw = {
     version: '16.24',
     data: [{ hero_EN_name: 'DA_Ahri19', displayName: '阿狸', price: '4', name: 'da_ahri19.png' }],
   },
-  equip: { data: [{ englishName: 'DA_InfinityEdge', name: '无尽之刃', imagePath: 'https://evil.example/x.png' }] },
+  equip: {
+    data: [
+      { englishName: 'DA_InfinityEdge', name: '无尽之刃', imagePath: 'https://evil.example/x.png', formula: 'DA_Component_BFSword,DA_Component_SparringGloves' },
+      { englishName: 'DA_Component_BFSword', name: '暴风大剑', formula: '' },
+    ],
+  },
   hex: { data: { 1: { augments: 'DA_LevelUp', name: '升级', imgUrl: 'https://game.gtimg.cn/a.png' } } },
   lineups: { lineup_list: [entry('1', 'A'), entry('2', 'SS'), entry('3', 'S', 'not json')] },
 };
@@ -34,6 +41,8 @@ test('englishName strips prefixes and season suffixes', () => {
   assert.strictEqual(englishName('DA_GuinsoosRageblade'), 'Guinsoos Rageblade');
   assert.strictEqual(englishName('DA_Kobuko19'), 'Kobuko');
   assert.strictEqual(englishName('DA_19_Ahri'), 'Ahri');
+  assert.strictEqual(englishName('DA_Component_BFSword'), 'BF Sword');
+  assert.strictEqual(englishName('DA_KSante19'), 'KSante');
 });
 
 test('normalize sorts by tier and skips unreadable comps', () => {
@@ -52,6 +61,18 @@ test('normalize joins champions, items and augments', () => {
   assert.strictEqual(unit.items[1].zh, 'Unknown');
   assert.strictEqual(comp.augments[0].zh, '升级');
   assert.strictEqual(comp.notes[0].text, 'line one\nline two');
+});
+
+test('only the flagged carry is marked, on every board', () => {
+  const [comp] = normalize(raw).comps;
+  const marked = Object.fromEntries(comp.boards.map((b) => [b.key, b.units.map((u) => u.carry)]));
+  assert.deepStrictEqual(marked, { final: [true, false], l6: [true] });
+});
+
+test('completed items list the components they are built from', () => {
+  const [unit] = normalize(raw).comps[0].boards[0].units;
+  assert.deepStrictEqual(unit.items[0].recipe.map((c) => c.zh), ['暴风大剑', 'Sparring Gloves']);
+  assert.deepStrictEqual(unit.items[1].recipe, []);
 });
 
 test('fetchMeta derives the feed URL from the season and reports HTTP errors', async () => {

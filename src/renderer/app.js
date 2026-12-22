@@ -5,7 +5,7 @@ const TEXT = {
   en: {
     search: 'Search comp or champion…', back: '← All comps', empty: 'No matching comps.', loading: 'Loading…',
     stale: 'Could not refresh, showing saved data', failed: 'Could not load data', hotkeys: 'Hotkeys taken by another app',
-    hints: 'Alt+T hide · Alt+L click-through · Alt+←/→ comp', locked: 'Click-through ON · Alt+L to unlock',
+    hints: 'With Alt: T hide · L lock · C compact · ←→↓ browse', locked: 'Click-through ON · Alt+L to unlock',
     final: 'Final', l6: 'Level 6', l8: 'Level 8', l9: 'Level 9',
     traits: 'Traits', components: 'Component priority', augments: 'Augments', altAugments: 'Alternative augments',
     early: 'Early game (Chinese)', tempo: 'Leveling & rolling (Chinese)', items: 'Items (Chinese)',
@@ -14,7 +14,7 @@ const TEXT = {
   zh: {
     search: '搜索阵容或英雄…', back: '← 全部阵容', empty: '没有匹配的阵容', loading: '加载中…',
     stale: '刷新失败，显示缓存数据', failed: '数据加载失败', hotkeys: '快捷键已被占用',
-    hints: 'Alt+T 隐藏 · Alt+L 鼠标穿透 · Alt+←/→ 切换', locked: '鼠标穿透中 · Alt+L 解锁',
+    hints: '按住 Alt：T 隐藏 · L 穿透 · C 紧凑 · ←→↓ 切换', locked: '鼠标穿透中 · Alt+L 解锁',
     final: '成型', l6: '6级', l8: '8级', l9: '9级',
     traits: '羁绊', components: '散件优先级', augments: '推荐强化', altAugments: '备选强化',
     early: '前期过渡', tempo: '运营节奏', items: '装备思路',
@@ -22,8 +22,12 @@ const TEXT = {
   },
 };
 
+// Riot's required notice for third-party products, kept verbatim.
+const LEGAL = "TFT Meta CN isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.";
+
 const $ = (id) => document.getElementById(id);
-const state = { meta: null, lang: 'en', selected: null, open: false, board: 'final', locked: false, error: null, failedHotkeys: [] };
+const state = { meta: null, lang: 'en', selected: null, open: false, board: 'final', compact: false, locked: false, error: null, failedHotkeys: [] };
+const currentComp = () => state.meta?.comps.find((c) => c.id === state.selected);
 const t = (key) => TEXT[state.lang][key] || key;
 
 function el(tag, props = {}, ...children) {
@@ -67,6 +71,7 @@ function renderList() {
     }),
   );
   if (!comps.length) $('list').append(el('li', { textContent: state.meta ? t('empty') : t('loading') }));
+  $('list').append(el('li', { className: 'legal', textContent: LEGAL }));
 }
 
 function renderBoard(units) {
@@ -76,12 +81,11 @@ function renderBoard(units) {
     const line = el('div', { className: 'hex-row' });
     for (let col = 1; col <= 7; col++) {
       const unit = units.find((u) => u.row === row && u.col === col);
-      const hex = el('div', { className: 'hex' });
+      const hex = el('div', { className: 'hex' }, el('div', { className: 'shape' }, unit && picture(unit, '')));
       if (unit) {
         hex.className = `hex filled cost-${unit.cost}`;
         hex.title = [label(unit), ...unit.items.map(label)].join(' · ');
         hex.append(
-          picture(unit, ''),
           el('span', { className: 'star', textContent: unit.carry ? '★' : '' }),
           el('span', { className: 'items' }, ...unit.items.map((i) => picture(i, 'item'))),
         );
@@ -99,19 +103,36 @@ function section(title, content) {
 
 const chips = (list) => (list.length ? el('div', { className: 'wrap' }, ...list.map(chip)) : null);
 
+function itemTile(item) {
+  // Data cached by an older version has no `recipe`.
+  const recipe = item.recipe || [];
+  return el('div', { className: 'tile', title: [label(item), recipe.map(label).join(' + ')].filter(Boolean).join(' = ') },
+    picture(item, 'tile-icon'),
+    el('div', { className: 'recipe' }, ...recipe.map((part) => picture(part, 'part'))),
+    el('span', { className: 'tile-name full-only', textContent: label(item) }));
+}
+
+const itemHolder = (unit) =>
+  el('div', { className: 'holder' },
+    el('div', { className: 'who' },
+      picture(unit, `icon cost-${unit.cost}`),
+      el('span', { className: 'full-only', textContent: `${unit.carry ? '★ ' : ''}${label(unit)}` })),
+    el('div', { className: 'tiles' }, ...unit.items.map(itemTile)));
+
 function renderDetail(comp) {
   const board = comp.boards.find((b) => b.key === state.board) || comp.boards[0];
-  const carries = (board?.units || []).filter((u) => u.items.length);
+  const holders = (board?.units || []).filter((u) => u.items.length).sort((a, b) => b.carry - a.carry);
   const noteTitle = (key) => t(key === 'augments' ? 'augmentsNote' : key);
 
   $('detail-view').replaceChildren(
-    el('button', { textContent: t('back'), onclick: closeDetail }),
-    el('div', { className: 'row', style: 'margin-top:8px' }, tierBadge(comp.tier), el('h2', { textContent: comp.name })),
-    el('div', { className: 'meta', textContent: [comp.author, comp.updated, comp.patch].filter(Boolean).join(' · ') }),
+    el('button', { className: 'full-only', textContent: t('back'), onclick: closeDetail }),
+    el('div', { className: 'row title' }, tierBadge(comp.tier), el('h2', { textContent: comp.name })),
+    el('div', { className: 'meta full-only', textContent: [comp.author, comp.updated, comp.patch].filter(Boolean).join(' · ') }),
     el('div', { className: 'tabs' }, ...comp.boards.map((b) =>
       el('button', { textContent: t(b.key), className: b === board ? 'on' : '', onclick: () => { state.board = b.key; render(); } }))),
     renderBoard(board?.units || []),
-    ...carries.map((u) => el('div', { className: 'wrap' }, picture(u, `icon cost-${u.cost}`), el('span', { textContent: label(u) }), ...u.items.map(chip))),
+    ...holders.map(itemHolder),
+    el('div', { className: 'full-only' },
     ...section(t('traits'), comp.traits.length
       ? el('div', { className: 'wrap' }, ...comp.traits.map((tr) => el('span', { className: 'chip', textContent: `${tr.count} ${tr.name}` })))
       : null),
@@ -119,6 +140,7 @@ function renderDetail(comp) {
     ...section(t('augments'), chips(comp.augments)),
     ...section(t('altAugments'), chips(comp.altAugments)),
     ...comp.notes.flatMap((n) => section(noteTitle(n.key), el('div', { className: 'note', textContent: n.text }))),
+    ),
   );
 }
 
@@ -130,9 +152,19 @@ function renderStatus() {
   $('status').hidden = !lines.length;
 }
 
+/** Height the compact layout needs, or 0 when not compact. */
+function compactHeight() {
+  if (!state.compact) return 0;
+  const chrome = document.querySelector('header').offsetHeight + $('status').offsetHeight;
+  return chrome + $('detail-view').offsetHeight + 18;
+}
+
 function render() {
-  const comp = state.meta?.comps.find((c) => c.id === state.selected);
+  const comp = currentComp();
   const showDetail = state.open && Boolean(comp);
+  if (!showDetail) state.compact = false;
+  document.body.classList.toggle('compact', state.compact);
+  $('compact').classList.toggle('on', state.compact);
   document.documentElement.lang = state.lang === 'zh' ? 'zh-CN' : 'en';
   document.body.classList.toggle('locked', state.locked);
   $('lang').textContent = state.lang === 'en' ? '中文' : 'EN';
@@ -144,6 +176,30 @@ function render() {
   renderStatus();
   if (showDetail) renderDetail(comp);
   else renderList();
+  window.overlay.fit(compactHeight());
+}
+
+function toggleCompact() {
+  if (!state.compact) {
+    // Compact mode always shows a comp: the selected one, else the first in the list.
+    if (!currentComp()) {
+      const [first] = visibleComps();
+      if (!first) return;
+      select(first.id);
+    }
+    state.open = true;
+  }
+  state.compact = !state.compact;
+  render();
+  document.querySelector('main').scrollTop = 0;
+}
+
+function cycleBoard() {
+  const comp = currentComp();
+  if (!comp || !state.open) return;
+  const keys = comp.boards.map((b) => b.key);
+  state.board = keys[(keys.indexOf(state.board) + 1) % keys.length];
+  render();
 }
 
 function select(id) {
@@ -174,14 +230,11 @@ function applyResult({ meta, error }) {
   render();
 }
 
-function setOpacity(value) {
-  $('opacity').value = value;
-  $('app').style.opacity = value / 100;
-}
-
 async function start() {
   window.overlay.onMeta(applyResult);
   window.overlay.onStep(step);
+  window.overlay.onCompact(toggleCompact);
+  window.overlay.onCycle(cycleBoard);
   window.overlay.onLocked((locked) => {
     state.locked = locked;
     render();
@@ -190,13 +243,30 @@ async function start() {
   $('search').oninput = renderList;
   $('hide').onclick = () => window.overlay.hide();
   $('quit').onclick = () => window.overlay.quit();
-  $('refresh').onclick = () => window.overlay.refresh();
+  $('compact').onclick = toggleCompact;
+  // A wider window means a taller board, so compact mode has to be measured again.
+  let width = window.innerWidth;
+  let resizeTimer;
+  window.onresize = () => {
+    if (window.innerWidth === width) return;
+    width = window.innerWidth;
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => window.overlay.fit(compactHeight()), 200);
+  };
+  $('refresh').onclick = async () => {
+    $('refresh').disabled = true;
+    try {
+      await window.overlay.refresh();
+    } finally {
+      $('refresh').disabled = false;
+    }
+  };
   $('lang').onclick = () => {
     state.lang = state.lang === 'en' ? 'zh' : 'en';
     window.overlay.save({ lang: state.lang });
     render();
   };
-  $('opacity').oninput = (e) => setOpacity(e.target.value);
+  $('opacity').oninput = (e) => window.overlay.setOpacity(Number(e.target.value));
   $('opacity').onchange = (e) => window.overlay.save({ opacity: Number(e.target.value) });
 
   const init = await window.overlay.init();
@@ -207,7 +277,7 @@ async function start() {
     lang: init.settings.lang === 'zh' ? 'zh' : 'en',
     selected: init.settings.selected || null,
   });
-  setOpacity(init.settings.opacity || 95);
+  $('opacity').value = init.settings.opacity || 95;
   render();
   window.overlay.refresh();
 }

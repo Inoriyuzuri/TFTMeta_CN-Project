@@ -2,9 +2,17 @@
 
 A small always-on-top desktop overlay that shows the China-server Teamfight Tactics meta, using Tencent's official recommended comps.
 
-- Comps ranked by tier, searchable by comp or champion name
+<p>
+  <img src="site/list.png" width="260" alt="Comp list">
+  <img src="site/detail.png" width="260" alt="Comp detail">
+  <img src="site/compact.png" width="260" alt="Compact mode">
+</p>
+
+- Comps sorted by tier, searchable by comp or champion name
 - Board positions for the final, level 6, 8 and 9 setups
-- Carry items, traits, component priority and augments
+- Item holders (★ marks the main carry) and the components each item is built from
+- Traits, component priority and augments
+- Compact mode for use during a game
 - The authors' strategy notes (Chinese)
 - English / 中文 interface; comp names and notes stay in Chinese
 
@@ -23,7 +31,11 @@ npm start
 | --- | --- |
 | `Alt+T` | Show or hide |
 | `Alt+L` | Click-through on or off |
+| `Alt+C` | Compact mode on or off |
 | `Alt+←` / `Alt+→` | Previous or next comp |
+| `Alt+↓` | Next board (final, level 6, 8, 9) |
+
+These are global hotkeys. The three arrow keys are released while the overlay is hidden, so browser back and forward work again.
 
 Drag the title bar to move, drag the edges to resize, and use the footer slider for opacity. The tray icon also offers refresh and quit.
 
@@ -37,12 +49,16 @@ These are public but undocumented files, so Tencent can change them without noti
 
 The overlay does not read the game's memory, screen or network traffic.
 
-## Test
+## Develop
 
 ```sh
 npm test
 ```
 
+`site/` is the [project page](https://inoriyuzuri.github.io/TFTMeta_CN-Project/), including the Riot verification file. After committing changes to it, publish with `sh scripts/publish-site.sh`.
+
 ## Disclaimer
 
-Unofficial fan project, not affiliated with or endorsed by Riot Games or Tencent. Game data and images belong to their owners.
+TFT Meta CN isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
+
+Not affiliated with Tencent. Game data and images belong to their owners.

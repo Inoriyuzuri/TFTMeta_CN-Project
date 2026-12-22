@@ -28,6 +28,8 @@ let tray;
 let settings;
 let locked = false;
 let inFlight = null;
+// Window height to go back to when compact mode ends; null while not compact.
+let fullHeight = null;
 
 function refresh() {
   inFlight ||= fetchMeta()
@@ -59,17 +61,52 @@ function setLocked(next) {
   buildTrayMenu();
 }
 
-function toggleVisible() {
-  if (win.isVisible()) win.hide();
-  else win.showInactive();
+function hide() {
+  win.hide();
+  for (const accelerator of Object.keys(BROWSE_KEYS)) globalShortcut.unregister(accelerator);
 }
 
-const HOTKEYS = {
+function show() {
+  win.showInactive();
+  register(BROWSE_KEYS);
+}
+
+function toggleVisible() {
+  if (win.isVisible()) hide();
+  else show();
+}
+
+/** Resizes to the renderer's content height in compact mode; 0 restores the previous height. */
+function fit(height) {
+  const bounds = win.getBounds();
+  if (height > 0) {
+    fullHeight ??= bounds.height;
+    const frame = bounds.height - win.getContentBounds().height;
+    win.setBounds({ ...bounds, height: Math.round(height) + frame });
+  } else if (fullHeight !== null) {
+    win.setBounds({ ...bounds, height: fullHeight });
+    fullHeight = null;
+  }
+}
+
+const setOpacity = (percent) => win.setOpacity(Math.min(100, Math.max(35, Number(percent) || 95)) / 100);
+
+const TOGGLE_KEYS = {
   'Alt+T': toggleVisible,
   'Alt+L': () => setLocked(!locked),
+  'Alt+C': () => win.webContents.send('compact'),
+};
+
+// Released while the overlay is hidden: Alt+Left/Right is also "back/forward" in browsers.
+const BROWSE_KEYS = {
   'Alt+Left': () => win.webContents.send('step', -1),
   'Alt+Right': () => win.webContents.send('step', 1),
+  'Alt+Down': () => win.webContents.send('cycle'),
 };
+
+function register(keys) {
+  for (const [accelerator, action] of Object.entries(keys)) globalShortcut.register(accelerator, action);
+}
 
 function buildTrayMenu() {
   tray?.setContextMenu(
@@ -115,20 +152,25 @@ function createWindow() {
     minWidth: 360,
     minHeight: 260,
     frame: false,
-    transparent: true,
+    // Not `transparent`: Electron cannot reliably resize transparent windows. Opacity is set on the window instead.
+    backgroundColor: '#111522',
     alwaysOnTop: true,
     skipTaskbar: true,
     fullscreenable: false,
     webPreferences: { preload: path.join(__dirname, 'preload.js') },
   });
   win.setAlwaysOnTop(true, 'screen-saver');
+  setOpacity(settings.opacity);
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (event) => event.preventDefault());
 
   let timer;
   const remember = () => {
     clearTimeout(timer);
-    timer = setTimeout(() => saveSettings({ bounds: win.getBounds() }), 400);
+    timer = setTimeout(() => {
+      const bounds = win.getBounds();
+      saveSettings({ bounds: { ...bounds, height: fullHeight ?? bounds.height } });
+    }, 400);
   };
   win.on('move', remember);
   win.on('resize', remember);
@@ -142,13 +184,13 @@ function createWindow() {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on('second-instance', () => win?.show());
+  app.on('second-instance', () => win && show());
 
   app.whenReady().then(() => {
     settings = readJson('settings.json', {});
 
     ipcMain.handle('init', () => {
-      const failedHotkeys = Object.keys(HOTKEYS).filter((k) => !globalShortcut.isRegistered(k));
+      const failedHotkeys = Object.keys({ ...TOGGLE_KEYS, ...BROWSE_KEYS }).filter((k) => !globalShortcut.isRegistered(k));
       return { settings, locked, meta: readJson('meta.json', null), failedHotkeys };
     });
     ipcMain.handle('refresh', refresh);
@@ -156,10 +198,13 @@ if (!app.requestSingleInstanceLock()) {
       const { lang, opacity, selected } = patch || {};
       saveSettings(JSON.parse(JSON.stringify({ lang, opacity, selected })));
     });
-    ipcMain.on('hide', () => win.hide());
+    ipcMain.on('hide', hide);
+    ipcMain.on('opacity', (_e, percent) => setOpacity(percent));
+    ipcMain.on('fit', (_e, height) => fit(height));
     ipcMain.on('quit', () => app.quit());
 
-    for (const [accelerator, action] of Object.entries(HOTKEYS)) globalShortcut.register(accelerator, action);
+    register(TOGGLE_KEYS);
+    register(BROWSE_KEYS);
     createWindow();
     tray = new Tray(trayIcon());
     tray.setToolTip('TFT Meta CN');

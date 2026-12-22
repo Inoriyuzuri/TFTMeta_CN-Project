@@ -35,6 +35,7 @@ function englishName(id) {
     .replace(/19(?=_|$)/, '')
     .replace(/_/g, ' ')
     .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/([A-Z]{2,})([A-Z][a-z])/g, '$1 $2')
     .trim();
 }
 
@@ -55,6 +56,11 @@ function buildCatalog({ chess, equip, hex }) {
   const items = indexBy(values(equip.data), 'englishName');
   const augments = indexBy(values(hex.data), 'augments');
 
+  const basicItem = (id) => {
+    const e = items.get(id);
+    return { id, zh: e ? e.name : englishName(id), en: englishName(id), icon: safeImage(e && e.imagePath) };
+  };
+
   return {
     champion(id) {
       const c = byHero.get(id) || byLoose.get(looseKey(id));
@@ -67,8 +73,8 @@ function buildCatalog({ chess, equip, hex }) {
       };
     },
     item(id) {
-      const e = items.get(id);
-      return { id, zh: e ? e.name : englishName(id), en: englishName(id), icon: safeImage(e && e.imagePath) };
+      // `formula` lists the two components a completed item is built from.
+      return { ...basicItem(id), recipe: csv(items.get(id)?.formula).map(basicItem) };
     },
     augment(id) {
       const h = augments.get(id);
@@ -77,22 +83,24 @@ function buildCatalog({ chess, equip, hex }) {
   };
 }
 
-function toUnit(raw, catalog, carryIds) {
+function toUnit(raw, catalog, carryKeys) {
   const [row, col] = String(raw.location || '').split(',').map(Number);
   return {
     ...catalog.champion(raw.hero_id),
     row: row || 0,
     col: col || 0,
     star: Number(raw.numStar) || 1,
-    carry: Boolean(raw.is_carry_hero) || carryIds.includes(raw.hero_id),
+    carry: carryKeys.has(looseKey(raw.hero_id)),
     items: csv(raw.equipment_id).map(catalog.item),
   };
 }
 
 function toComp(entry, catalog) {
   const d = parseLooseJson(entry.detail);
-  const carryIds = csv(d.level_3_heros);
-  const board = (list) => (list || []).filter((u) => u && u.hero_id).map((u) => toUnit(u, catalog, carryIds));
+  // Only the final board flags the carry; the earlier boards inherit it.
+  // (`level_3_heros` is a different field and does not mean "carry".)
+  const carryKeys = new Set((d.hero_location || []).filter((u) => u?.is_carry_hero).map((u) => looseKey(u.hero_id)));
+  const board = (list) => (list || []).filter((u) => u && u.hero_id).map((u) => toUnit(u, catalog, carryKeys));
   const final = board(d.hero_location);
 
   const notes = [

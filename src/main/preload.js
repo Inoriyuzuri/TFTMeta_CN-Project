@@ -8,8 +8,12 @@ contextBridge.exposeInMainWorld('overlay', {
   refresh: () => ipcRenderer.invoke('refresh'),
   save: (patch) => ipcRenderer.send('save', patch),
   hide: () => ipcRenderer.send('hide'),
+  fit: (height) => ipcRenderer.send('fit', height),
+  setOpacity: (percent) => ipcRenderer.send('opacity', percent),
   quit: () => ipcRenderer.send('quit'),
   onMeta: on('meta'),
   onLocked: on('locked'),
   onStep: on('step'),
+  onCompact: on('compact'),
+  onCycle: on('cycle'),
 });
