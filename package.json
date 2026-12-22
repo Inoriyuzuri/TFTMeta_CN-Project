@@ -1,0 +1,14 @@
+{
+  "name": "tft-meta-cn",
+  "version": "0.1.0",
+  "description": "Desktop overlay showing the China-server TFT meta from Tencent's official data",
+  "main": "src/main/main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2"
+  }
+}

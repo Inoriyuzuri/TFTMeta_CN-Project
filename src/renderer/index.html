@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https://game.gtimg.cn">
+  <title>TFT Meta CN</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app">
+    <header>
+      <strong>TFT Meta CN</strong>
+      <span id="patch"></span>
+      <span class="spacer"></span>
+      <button id="lang"></button>
+      <button id="refresh">↻</button>
+      <button id="hide">—</button>
+      <button id="quit">✕</button>
+    </header>
+    <div id="status" hidden></div>
+    <main>
+      <section id="list-view">
+        <input id="search" type="search">
+        <ul id="list"></ul>
+      </section>
+      <section id="detail-view" hidden></section>
+    </main>
+    <footer>
+      <span id="hints"></span>
+      <input id="opacity" type="range" min="35" max="100">
+    </footer>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
