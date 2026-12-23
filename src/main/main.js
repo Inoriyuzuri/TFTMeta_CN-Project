@@ -5,6 +5,7 @@ const path = require('node:path');
 const { fetchMeta } = require('../core/source');
 
 const REFRESH_MS = 3 * 60 * 60 * 1000;
+const RETRY_MS = 2 * 60 * 1000;
 const file = (name) => path.join(app.getPath('userData'), name);
 
 function readJson(name, fallback) {
@@ -28,6 +29,7 @@ let tray;
 let settings;
 let locked = false;
 let inFlight = null;
+let retryTimer;
 // Window height to go back to when compact mode ends; null while not compact.
 let fullHeight = null;
 
@@ -40,6 +42,9 @@ function refresh() {
     .catch((err) => ({ meta: readJson('meta.json', null), error: err.message }))
     .then((result) => {
       win?.webContents.send('meta', result);
+      // E.g. started before the network was up: don't wait hours for the next try.
+      clearTimeout(retryTimer);
+      if (result.error) retryTimer = setTimeout(refresh, RETRY_MS);
       return result;
     })
     .finally(() => {
@@ -195,8 +200,8 @@ if (!app.requestSingleInstanceLock()) {
     });
     ipcMain.handle('refresh', refresh);
     ipcMain.on('save', (_e, patch) => {
-      const { lang, opacity, selected } = patch || {};
-      saveSettings(JSON.parse(JSON.stringify({ lang, opacity, selected })));
+      const { lang, opacity, selected, pinned } = patch || {};
+      saveSettings(JSON.parse(JSON.stringify({ lang, opacity, selected, pinned })));
     });
     ipcMain.on('hide', hide);
     ipcMain.on('opacity', (_e, percent) => setOpacity(percent));

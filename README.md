@@ -8,7 +8,8 @@ A small always-on-top desktop overlay that shows the China-server Teamfight Tact
   <img src="site/compact.png" width="260" alt="Compact mode">
 </p>
 
-- Comps sorted by tier, searchable by comp or champion name
+- Comps sorted by tier, searchable by comp, champion or item name
+- Pin your favourites to the top with ☆
 - Board positions for the final, level 6, 8 and 9 setups
 - Item holders (★ marks the main carry) and the components each item is built from
 - Traits, component priority and augments
@@ -24,6 +25,16 @@ Requires Node.js 22 or newer.
 npm install
 npm start
 ```
+
+## Build the Windows app
+
+```sh
+npm run dist
+```
+
+This writes `dist/TFT-Meta-CN-<version>-portable.exe`, a single file that runs without Node.js. It is not code-signed, so Windows SmartScreen may warn the first time (**More info** → **Run anyway**).
+
+To publish a download on GitHub, set the version in `package.json`, then push a matching tag such as `v0.2.0`. GitHub Actions builds the exe and attaches it to a release.
 
 ## Controls
 

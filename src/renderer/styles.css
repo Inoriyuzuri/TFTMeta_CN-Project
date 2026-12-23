@@ -24,6 +24,12 @@ main::-webkit-scrollbar-thumb { background: #3a4160; border-radius: 3px; }
 ul { list-style: none; }
 .comp { display: block; width: 100%; text-align: left; margin-bottom: 6px; padding: 7px 8px; }
 .comp.current { outline: 1px solid #e6b43c; }
+.entry { position: relative; }
+.entry .row { padding-right: 24px; }
+.entry .pin { position: absolute; top: 6px; right: 5px; }
+button.pin, button.pin.on { background: transparent; padding: 0 4px; font-size: 16px; line-height: 1.2; color: #6d738c; }
+button.pin:hover { color: #e8e6df; }
+button.pin.on { color: #ffd83d; }
 .row { display: flex; align-items: center; gap: 6px; }
 .wrap { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
 

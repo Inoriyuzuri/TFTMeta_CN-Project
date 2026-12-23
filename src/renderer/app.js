@@ -3,7 +3,7 @@
 
 const TEXT = {
   en: {
-    search: 'Search comp or champion…', back: '← All comps', empty: 'No matching comps.', loading: 'Loading…',
+    search: 'Search comp, champion or item…', pin: 'Pin to top', unpin: 'Unpin', back: '← All comps', empty: 'No matching comps.', loading: 'Loading…',
     stale: 'Could not refresh, showing saved data', failed: 'Could not load data', hotkeys: 'Hotkeys taken by another app',
     hints: 'With Alt: T hide · L lock · C compact · ←→↓ browse', locked: 'Click-through ON · Alt+L to unlock',
     final: 'Final', l6: 'Level 6', l8: 'Level 8', l9: 'Level 9',
@@ -12,7 +12,7 @@ const TEXT = {
     augmentsNote: 'Augment advice (Chinese)', position: 'Positioning (Chinese)', matchups: 'Matchups (Chinese)', tasks: 'Champion quests (Chinese)',
   },
   zh: {
-    search: '搜索阵容或英雄…', back: '← 全部阵容', empty: '没有匹配的阵容', loading: '加载中…',
+    search: '搜索阵容、英雄或装备…', pin: '置顶', unpin: '取消置顶', back: '← 全部阵容', empty: '没有匹配的阵容', loading: '加载中…',
     stale: '刷新失败，显示缓存数据', failed: '数据加载失败', hotkeys: '快捷键已被占用',
     hints: '按住 Alt：T 隐藏 · L 穿透 · C 紧凑 · ←→↓ 切换', locked: '鼠标穿透中 · Alt+L 解锁',
     final: '成型', l6: '6级', l8: '8级', l9: '9级',
@@ -26,7 +26,7 @@ const TEXT = {
 const LEGAL = "TFT Meta CN isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.";
 
 const $ = (id) => document.getElementById(id);
-const state = { meta: null, lang: 'en', selected: null, open: false, board: 'final', compact: false, locked: false, error: null, failedHotkeys: [] };
+const state = { meta: null, lang: 'en', selected: null, open: false, board: 'final', compact: false, locked: false, error: null, failedHotkeys: [], pinned: [] };
 const currentComp = () => state.meta?.comps.find((c) => c.id === state.selected);
 const t = (key) => TEXT[state.lang][key] || key;
 
@@ -46,13 +46,19 @@ function picture(thing, className) {
 const chip = (thing) => el('span', { className: 'chip' }, thing.icon && picture(thing, 'item'), label(thing));
 const tierBadge = (tier) => el('span', { className: `tier tier-${tier}`, textContent: tier });
 
-function visibleComps() {
-  const q = $('search').value.trim().toLowerCase();
-  const comps = state.meta?.comps || [];
-  if (!q) return comps;
-  return comps.filter((c) => {
-    const units = c.boards.flatMap((b) => b.units);
-    return [c.name, ...units.flatMap((u) => [u.zh, u.en])].some((s) => s.toLowerCase().includes(q));
+const visibleComps = () => filterComps(state.meta?.comps || [], $('search').value, state.pinned);
+
+function pinButton(comp) {
+  const on = state.pinned.includes(comp.id);
+  return el('button', {
+    className: `pin full-only${on ? ' on' : ''}`,
+    textContent: on ? '★' : '☆',
+    title: t(on ? 'unpin' : 'pin'),
+    onclick: () => {
+      state.pinned = togglePin(state.pinned, comp.id);
+      window.overlay.save({ pinned: state.pinned });
+      render();
+    },
   });
 }
 
@@ -67,7 +73,7 @@ function renderList() {
         el('div', { className: 'row' }, tierBadge(comp.tier), el('span', { textContent: comp.name })),
         el('div', { className: 'wrap' }, ...units.map((u) => picture(u, `icon cost-${u.cost}`))),
       );
-      return el('li', {}, button);
+      return el('li', { className: 'entry' }, button, pinButton(comp));
     }),
   );
   if (!comps.length) $('list').append(el('li', { textContent: state.meta ? t('empty') : t('loading') }));
@@ -126,7 +132,7 @@ function renderDetail(comp) {
 
   $('detail-view').replaceChildren(
     el('button', { className: 'full-only', textContent: t('back'), onclick: closeDetail }),
-    el('div', { className: 'row title' }, tierBadge(comp.tier), el('h2', { textContent: comp.name })),
+    el('div', { className: 'row title' }, tierBadge(comp.tier), el('h2', { textContent: comp.name }), pinButton(comp)),
     el('div', { className: 'meta full-only', textContent: [comp.author, comp.updated, comp.patch].filter(Boolean).join(' · ') }),
     el('div', { className: 'tabs' }, ...comp.boards.map((b) =>
       el('button', { textContent: t(b.key), className: b === board ? 'on' : '', onclick: () => { state.board = b.key; render(); } }))),
@@ -146,7 +152,10 @@ function renderDetail(comp) {
 
 function renderStatus() {
   const lines = [];
-  if (state.error) lines.push(`${t(state.meta ? 'stale' : 'failed')}: ${state.error}`);
+  if (state.error) {
+    const saved = state.meta ? ` (${new Date(state.meta.fetchedAt).toLocaleString()})` : '';
+    lines.push(`${t(state.meta ? 'stale' : 'failed')}${saved}: ${state.error}`);
+  }
   if (state.failedHotkeys.length) lines.push(`${t('hotkeys')}: ${state.failedHotkeys.join(', ')}`);
   $('status').textContent = lines.join(' | ');
   $('status').hidden = !lines.length;
@@ -276,6 +285,7 @@ async function start() {
     failedHotkeys: init.failedHotkeys,
     lang: init.settings.lang === 'zh' ? 'zh' : 'en',
     selected: init.settings.selected || null,
+    pinned: Array.isArray(init.settings.pinned) ? init.settings.pinned : [],
   });
   $('opacity').value = init.settings.opacity || 95;
   render();

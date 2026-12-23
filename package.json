@@ -1,14 +1,31 @@
 {
   "name": "tft-meta-cn",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Desktop overlay showing the China-server TFT meta from Tencent's official data",
   "main": "src/main/main.js",
   "private": true,
   "scripts": {
     "start": "electron .",
-    "test": "node --test"
+    "test": "node --test",
+    "dist": "electron-builder --win --publish never"
   },
   "devDependencies": {
-    "electron": "^45.8.2"
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "author": "Inoriyuzuri",
+  "build": {
+    "appId": "io.github.inoriyuzuri.tftmetacn",
+    "productName": "TFT Meta CN",
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": "portable"
+    },
+    "portable": {
+      "artifactName": "TFT-Meta-CN-${version}-portable.exe"
+    }
   }
 }
